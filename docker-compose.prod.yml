@@ -1,0 +1,18 @@
+# Production overrides:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# All secrets MUST come from the environment / .env (never committed).
+# `:?` makes compose fail fast when one is missing, and the app itself
+# refuses to boot in APP_ENV=production with development defaults.
+
+services:
+  db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in production}
+
+  api:
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required in production}
+      PAYMENT_PROVIDER_SECRET: ${PAYMENT_PROVIDER_SECRET:?PAYMENT_PROVIDER_SECRET is required in production}

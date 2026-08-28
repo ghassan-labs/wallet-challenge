@@ -1,0 +1,42 @@
+# Isolated test stack: `make test` (or the command below) builds the test
+# image and runs the suite against throwaway PostgreSQL/Redis containers.
+#
+#   docker compose -f docker-compose.test.yml run --build --rm tests
+
+services:
+  db-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mahfaza
+      POSTGRES_PASSWORD: mahfaza_test
+      POSTGRES_DB: mahfaza_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mahfaza -d mahfaza_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis-test:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  tests:
+    build:
+      context: .
+      target: test
+    environment:
+      APP_ENV: test
+      DATABASE_URL: postgresql://mahfaza:mahfaza_test@db-test:5432/mahfaza_test
+      REDIS_URL: redis://redis-test:6379/0
+      MOCK_PROVIDER_MODE: manual
+    depends_on:
+      db-test:
+        condition: service_healthy
+      redis-test:
+        condition: service_healthy

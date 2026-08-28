@@ -1,0 +1,17 @@
+# Development overrides — applied automatically by `docker compose up`.
+# Never used in production (production composes explicitly with
+# docker-compose.prod.yml instead).
+
+services:
+  db:
+    ports:
+      - "54320:5432"   # convenient psql access from the host
+
+  redis:
+    ports:
+      - "63790:6379"
+
+  api:
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}

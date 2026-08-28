@@ -1,0 +1,66 @@
+# Base stack: API + PostgreSQL + Redis.
+#
+# - `docker compose up` (dev): docker-compose.override.yml is applied
+#   automatically and provides development conveniences. Works out of the
+#   box on a clean machine.
+# - production: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#   (requires real secrets in .env; see .env.example and the README).
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mahfaza}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mahfaza_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-mahfaza}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mahfaza} -d ${POSTGRES_DB:-mahfaza}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: prod
+    environment:
+      APP_ENV: ${APP_ENV:-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mahfaza:mahfaza_dev@db:5432/mahfaza}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      PAYMENT_PROVIDER_SECRET: ${PAYMENT_PROVIDER_SECRET:-dev-payment-provider-secret}
+      PAYMENT_WEBHOOK_URL: ${PAYMENT_WEBHOOK_URL:-http://localhost:8000/webhooks/payments}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz',timeout=3).status==200 else 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
